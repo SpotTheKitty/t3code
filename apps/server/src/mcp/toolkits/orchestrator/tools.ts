@@ -1,4 +1,5 @@
 import {
+  ServerProviderUsageWindow,
   OrchestratorMcpCapabilitiesInput,
   OrchestratorMcpCapabilitiesResult,
   OrchestrationV2StopWorkflowInput,
@@ -49,6 +50,9 @@ import * as PeerLinks from "../../../peer/PeerLinks.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
 import * as ThreadMetadataMcpService from "../../ThreadMetadataMcpService.ts";
+import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+
+const usageLimitDependencies = [ProviderRegistry.ProviderRegistry];
 
 const dependencies = [
   McpInvocationContext.McpInvocationContext,
@@ -79,6 +83,32 @@ const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
   dependencies,
 })
   .annotate(Tool.Title, "Get orchestration capabilities")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true);
+
+const UsageLimitsTool = Tool.make("t3_usage_limits", {
+  description:
+    "Read the cached usage limit windows for each provider instance. Does not refresh provider status.",
+  success: Schema.Struct({
+    providers: Schema.Array(
+      Schema.Struct({
+        providerInstanceId: TrimmedNonEmptyString,
+        windows: Schema.Array(ServerProviderUsageWindow),
+        unavailable: Schema.optional(
+          Schema.Struct({
+            reason: Schema.Literals(["unsupported", "probeFailed"]),
+            message: Schema.optional(TrimmedNonEmptyString),
+          }),
+        ),
+      }),
+    ),
+  }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: usageLimitDependencies,
+})
+  .annotate(Tool.Title, "Read provider usage limits")
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true);
@@ -349,6 +379,7 @@ const EnvironmentUnlinkTool = Tool.make("t3_environment_unlink", {
 
 export const OrchestratorToolkit = Toolkit.make(
   OrchestratorCapabilitiesTool,
+  UsageLimitsTool,
   DelegateTaskTool,
   TaskStatusTool,
   TaskCancelTool,

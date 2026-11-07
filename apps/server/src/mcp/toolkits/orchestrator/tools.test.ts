@@ -27,3 +27,34 @@ it("refuses a t3_thread_update whose fields do not fit its action", () => {
     true,
   );
 });
+
+it("exposes cached usage windows for empty, supported, and unsupported providers", () => {
+  const tool = OrchestratorToolkit.tools.t3_usage_limits;
+  const decode = Schema.decodeUnknownExit(tool.successSchema);
+  const window = {
+    id: "gemini-4-argon-weekly",
+    kind: "weekly",
+    label: "Argon weekly",
+    usedPercent: 100,
+    resetsAt: "2026-11-13T20:00:00.000Z",
+  };
+  expect(Exit.isSuccess(decode({ providers: [] }))).toBe(true);
+  expect(
+    Exit.isSuccess(
+      decode({ providers: [{ providerInstanceId: "antigravity", windows: [window] }] }),
+    ),
+  ).toBe(true);
+  expect(
+    Exit.isSuccess(
+      decode({
+        providers: [
+          {
+            providerInstanceId: "unsupported-provider",
+            windows: [],
+            unavailable: { reason: "unsupported" },
+          },
+        ],
+      }),
+    ),
+  ).toBe(true);
+});

@@ -10,8 +10,24 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
 import * as ThreadMetadataMcpService from "../../ThreadMetadataMcpService.ts";
+import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 
 const handlers = {
+  t3_usage_limits: McpToolAccess.reads(() =>
+    Effect.gen(function* () {
+      const registry = yield* ProviderRegistry.ProviderRegistry;
+      const providers = yield* registry.getProviders;
+      return {
+        providers: providers.map((provider) => ({
+          providerInstanceId: provider.instanceId,
+          windows: provider.usageLimits?.windows ?? [],
+          ...(provider.usageLimits?.unavailable
+            ? { unavailable: provider.usageLimits.unavailable }
+            : {}),
+        })),
+      };
+    }),
+  ),
   orchestrator_capabilities: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
